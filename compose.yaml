@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: argus
+      POSTGRES_USER: argus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-argus-local}
+    volumes:
+      - argus_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "argus", "-d", "argus"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ARGUS_PORT:-8020}:8020"
+    environment:
+      DATABASE_URL: postgresql+psycopg://argus@db:5432/argus
+      PGPASSWORD: ${POSTGRES_PASSWORD:-argus-local}
+      ARGUS_OLLAMA_HOST: host.docker.internal
+      ARGUS_OLLAMA_MODEL: ${ARGUS_OLLAMA_MODEL:-qwen2.5:0.5b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  argus_data:
